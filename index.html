@@ -122,6 +122,14 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--leaf);outline-
 .lane i{position:absolute;inset-block:0;border-radius:4px}
 .lane b{position:absolute;inset-block:-4px;left:50%;width:2px;background:var(--ink)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
+#upd{max-width:1120px;margin-inline:auto;padding-block:22px 40px;border-top:2px solid var(--line)}
+#upd>div:first-child{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-bottom:10px}
+#upd small{font:600 12px/1 "Work Sans",sans-serif;color:var(--soft);margin-right:6px}
+#upd small.up{color:#187a3c}
+#upd small.down{color:#bf0d3e}
+#upd th small{margin:0 0 0 8px}
+#upd thead th{padding:0 10px;font-size:14px}
+#upd tr.on>*{background:var(--pale)}
 @media(max-width:760px){
 .top{grid-template-columns:minmax(0,1fr);padding-inline:0}
 .field{padding:16px 16px 22px}
@@ -132,10 +140,10 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--leaf);outline-
 </style>
 </head>
 <body>
-<header><div><h1>LiteStuff+ Tool</h1><div class="tabs" role="tablist"><button type="button" role="tab" id="tabT" aria-controls="tm">TrackMan</button><button type="button" role="tab" id="tabP" aria-controls="one">Pitch Design</button></div></div></header>
+<header><div><h1>LiteStuff+ Tool</h1><div class="tabs" role="tablist"><button type="button" role="tab" id="tabT" aria-controls="tm">TrackMan</button></div></div></header>
 <main>
-<div id="one" role="tabpanel" aria-labelledby="tabP" hidden>
-<div class="crumb"><h2 id="pd" tabindex="-1"></h2></div>
+<div id="one" role="region" aria-labelledby="pd" hidden>
+<div class="crumb"><button type="button" id="back">← Back</button><h2 id="pd" tabindex="-1"></h2></div>
 <div class="top">
   <section class="field" aria-label="Movement">
     <svg id="plot" viewBox="-215 -215 430 430" tabindex="0" role="application" aria-label="Movement plot, rings every 6 inches"></svg>
@@ -160,6 +168,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--leaf);outline-
   <div><p id="grade"></p><p id="why"></p></div>
   <div id="bars"></div>
 </section>
+<section id="upd" aria-labelledby="updH"><div><h2 id="updH">Updated Arsenal</h2><button type="button" id="reset">Reset</button></div><div class="scroll" id="updS"></div></section>
 </div>
 <section id="tm" role="tabpanel" aria-labelledby="tabT">
   <!--CSV>-->
@@ -266,20 +275,21 @@ const set=(id,v)=>{if(document.activeElement!==$(id))$(id).value=v};
 const isFB=()=>['FF','SI','FC'].includes(S.type);
 // VAA flattens .09 degrees per inch of IVB and per mph; HAA moves .09 toward arm side per inch of HB
 // (same pitcher, same pitch type, 2024-25). Each shift is measured from the last angle loaded or typed in.
-function link(){
-  for(const[k,x]of[['vaa',.09*(S.ivb+S.velo)],['haa',.09*S.hb]]){
-    const a=S.link[k];
-    if(S[k]==null)delete S.link[k];
-    else if(a&&S[k]===a.now)S[k]=a.now=a.v+x-a.x;
-    else S.link[k]={v:S[k],x,now:S[k]};
+function link(o){
+  for(const[k,x]of[['vaa',.09*(o.ivb+o.velo)],['haa',.09*o.hb]]){
+    const a=o.link[k];
+    if(o[k]==null)delete o.link[k];
+    else if(a&&o[k]===a.now)o[k]=a.now=a.v+x-a.x;
+    else o.link[k]={v:o[k],x,now:o[k]};
   }
 }
 function draw(){
-  link();
+  link(S);
   if(S.prim)S.fb=[S.velo,S.ivb];
   else for(const a of Object.values(S.ars))if(a.prim&&a.type!==S.type){if(S.fb[0]!=null)a.velo=S.fb[0];if(S.fb[1]!=null)a.ivb=S.fb[1]}
   // A pitcher can lead with a different fastball against lefties; it follows that pitch's own changes.
   if(S.alt){const a=S.type===S.alt.t?S:S.ars[S.alt.t];if(a)S.alt={t:S.alt.t,fb:[a.velo,a.ivb]}}
+  for(const a of Object.values(S.ars))if(a.type!==S.type)link(a);
   $('fbH').textContent='Primary fastball'+(S.alt?` vs. RHH: ${D.types[S.fbT].name.toLowerCase()}`:'');
   $('fbL').hidden=!S.alt;if(S.alt)$('fbL').textContent=`vs. LHH: ${D.types[S.alt.t].name.toLowerCase()}, ${fix(S.alt.fb[0],1)} mph, ${fix(S.alt.fb[1],1)} IVB`;
   $('prim').hidden=!isFB();$('prim').setAttribute('aria-pressed',S.prim);
@@ -303,6 +313,28 @@ function draw(){
   const name=D.types[S.type].name.toLowerCase()+(S.type==='FF'?'er':'');
   $('why').textContent=g.far?`Few MLB ${name}s have this shape and velo`:g.ready&&g.open&&n(g.lo)<n(g.hi)?`Likely ${n(g.lo)} to ${n(g.hi)}`:'';
   $('bars').innerHTML='<h2>LiteStuff+</h2>'+[['vs. RHH',g.R,g.ready],['vs. LHH',g.L,g.ready],[`vs. Other ${D.types[S.type].name}${S.type==='FF'?'er':''}s`,g.within,g.ready]].map(([t,v,ok],i)=>{const w=ok?clamp((v-100)/40*50,-50,50):0;return`<div class="bar"><span>${t}</span><div class="lane"><i style="left:${Math.min(50,50+w)}%;width:${Math.abs(w)}%;background:var(${i<2?'--green':'--swing'})"></i><b></b></div><span class="num">${ok?n(v):'–'}</span></div>`}).join('');
+  updated();
+}
+// Updated Arsenal: every pitch as it stands now. A number that differs from where it started shows by how much.
+const UPD=[['all','LiteStuff+',0],['R','vs. RHH',0],['L','vs. LHH',0],['velo','Velo',1],['ivb','IVB',1],['hb','HB',1]];
+function arsenal(){
+  const at=t=>{const s=t===S.type?S:{...S,...S.ars[t]},g=grade(s);return{velo:s.velo,ivb:s.ivb,hb:s.hb,...(g.ready?{all:g.all,R:g.R,L:g.L}:{})}};
+  return Object.fromEntries([...new Set([...S.home.map(h=>h.t),...Object.keys(S.ars),S.type])].map(t=>[t,at(t)]));
+}
+function updated(){
+  $('upd').hidden=!S.who;if(!S.who)return;
+  const now=arsenal();let same=true;
+  const cell=(r,o,[k,,d])=>{
+    if(!Number.isFinite(r[k]))return'<td>–</td>';
+    const v=o&&Number.isFinite(o[k])?+fix(r[k],d)-+fix(o[k],d):0,u=fix(v,d);if(+u)same=false;
+    return`<td${k==='all'?' class="g"':''}>${+u?`<small class="${v>0?'up':'down'}">${v>0?'+':''}${u}</small>`:''}${fix(r[k],d)}</td>`;
+  };
+  const rows=Object.entries(now).map(([t,r])=>{
+    const old=S.home.some(h=>h.t===t);if(!old)same=false;
+    return`<tr data-p="${t}"${t===S.type?' class="on"':''}><th scope="row"><button type="button"><i class="key" style="background:${D.types[t].color}"></i>${D.types[t].name}${old?'':' <small>New</small>'}</button></th>${UPD.map(c=>cell(r,S.base?.[t],c)).join('')}</tr>`;
+  }).join('');
+  $('updS').innerHTML=`<table><thead><tr><th scope="col">Pitch</th>${UPD.map(c=>`<th scope="col">${c[1]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+  $('reset').hidden=same;
 }
 function fresh(){const a=D.est[S.type+S.lhp].avg;S.velo=+a[0].toFixed(1);S.ivb=n2(a[1]);S.hb=n2(a[2]);S.vaa=S.haa=null;S.prim=false;S.moved=false}
 const n2=v=>Math.round(v*2)/2;
@@ -337,7 +369,7 @@ for(const[k,,lo,hi]of F){
   if(k!=='velo')$(k+'E').addEventListener('click',()=>{S[k]=null;draw()});
 }
 let tab='T',last=null;
-const PANES={P:'one',T:'tm'};   // tab letter -> its section; the tab buttons are tabP, tabT ...
+const PANES={P:'one',T:'tm'};   // letter -> section. P, pitch design, has no tab: it opens from a pitch on the player's page (T).
 const avgOf=(a,f)=>{const v=a.map(f).filter(Number.isFinite);return v.length?v.reduce((x,y)=>x+y,0)/v.length:NaN};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 /*CSV1>*/
@@ -432,7 +464,7 @@ function table(){
 function paint(s){
   const dir=U.up?1:-1,k=U.sort;
   s.byType.sort((a,b)=>k==='name'?dir*a.name.localeCompare(b.name):(Number.isNaN(a[k])-Number.isNaN(b[k]))||dir*(a[k]-b[k]));
-  const tr=(r,c)=>`<tr class="${c}"${r.t?` data-p="${r.t}"`:''}><th scope="row">${r.t?`<button type="button" aria-label="${r.name} pitch design"><i class="key" style="background:${D.types[r.t].color}"></i>${r.name}</button>`:r.name}</th>${COLS.slice(1).map(([k,,d])=>`<td${k==='all'?' class="g"':''}>${r.gap?.[k]??''}${Number.isFinite(r[k])?fix(r[k],d):'–'}</td>`).join('')}</tr>`;
+  const tr=(r,c)=>`<tr class="${c}"${r.t?` data-p="${r.t}"`:''}><th scope="row">${r.t?`<button type="button" aria-label="${r.name} pitch design"><i class="key" style="background:${D.types[r.t].color}"></i>${r.name}</button>`:r.name}</th>${COLS.slice(1).map(([k,,d,u])=>`<td${k==='all'?' class="g"':''}>${r.gap?.[k]??''}${Number.isFinite(r[k])?fix(r[k],d)+(u??''):'–'}</td>`).join('')}</tr>`;
   $('sheet').innerHTML=`<table><thead><tr>${COLS.map(([k,n])=>`<th scope="col"${k===U.sort?` aria-sort="${U.up?'ascending':'descending'}"`:''}><button type="button" data-k="${k}">${n}${k===U.sort?U.up?' ▲':' ▼':''}</button></th>`).join('')}</tr></thead><tbody>${tr(s.total,'all')}${s.byType.map(r=>tr(r,'')).join('')}</tbody></table>`;
   last=s;cloud(s.pitches);
 }
@@ -487,16 +519,25 @@ for(const x of['dragover','dragleave','drop'])$('tm').addEventListener(x,e=>{e.p
 $('sheet').addEventListener('click',e=>{const row=e.target.closest('tr[data-p]');if(row)return design(row.dataset.p);const k=e.target.dataset.k;if(!k)return;U.up=U.sort===k?!U.up:k==='name';U.sort=k;table();$('sheet').querySelector(`[data-k=${k}]`).focus()});
 // Pitch design starts from the pitcher's average for that pitch type, with his own primary fastball.
 const unset=v=>Number.isFinite(v)?v:null;
-function design(t){
-  const s=last,ars=Object.fromEntries(s.byType.map(({t,shape:a})=>[t,{type:t,velo:a.velo,ivb:a.ivb,hb:a.hb,vaa:unset(a.vaa),haa:unset(a.haa),arm:a.arm??s.arm,prim:t===s.fbType,moved:true,link:{}}]));
-  S={...S,who:s.who??U.who,alt:s.alt??null,alt0:s.alt??null,fbT:s.fbType,lhp:s.lhp,fb:[...s.fb],main:ars[s.fbType]?s.fbType:s.byType[0].t,home:s.byType.map(r=>({t:r.t,hb:r.shape.hb,ivb:r.shape.ivb,velo:r.shape.velo,arm:r.shape.arm??s.arm})),ars,...ars[t]};
-  draw();show('P');$('pd').focus({preventScroll:true});scrollTo(0,0);
+function design(t,again){
+  const s=last,who=s.who??U.who,key=JSON.stringify([who,s.lhp,s.arm,s.fbType,s.fb,s.byType.map(r=>[r.t,r.shape]).sort((a,b)=>a[0]<b[0]?-1:1)]);
+  // Coming back to the same pitcher and games keeps the changes made so far.
+  if(!again&&S.who&&S.key===key){choose(t);return enter()}
+  const ars=Object.fromEntries(s.byType.map(({t,shape:a})=>[t,{type:t,velo:a.velo,ivb:a.ivb,hb:a.hb,vaa:unset(a.vaa),haa:unset(a.haa),arm:a.arm??s.arm,prim:t===s.fbType,moved:true,link:{}}]));
+  S={...S,who,key,base:null,alt:s.alt??null,alt0:s.alt??null,fbT:s.fbType,lhp:s.lhp,fb:[...s.fb],main:ars[s.fbType]?s.fbType:s.byType[0].t,home:s.byType.map(r=>({t:r.t,hb:r.shape.hb,ivb:r.shape.ivb,velo:r.shape.velo,arm:r.shape.arm??s.arm})),ars,...ars[t]};
+  S.base=arsenal();draw();enter();
 }
+function enter(){if(tab!=='P'){show('P');$('pd').focus({preventScroll:true});scrollTo(0,0)}}
 function show(t){
-  tab=t;for(const[k,id]of Object.entries(PANES)){$(id).hidden=t!==k;$('tab'+k).setAttribute('aria-selected',t===k)}
+  if(t==='P'&&!S.who)t='T';
+  tab=t;for(const[k,id]of Object.entries(PANES)){$(id).hidden=t!==k;$('tab'+k)?.setAttribute('aria-selected',k===(t==='P'?'T':t))}
   $('pd').textContent=S.who?`${S.who} pitch design`:'Pitch design';
 }
-$('tabP').addEventListener('click',()=>show('P'));$('tabT').addEventListener('click',()=>show('T'));
+$('back').addEventListener('click',()=>{const t=S.type;show('T');scrollTo(0,0);$('sheet').querySelector(`[data-p=${t}] button`)?.focus({preventScroll:true})});
+$('reset').addEventListener('click',()=>design(S.home.some(h=>h.t===S.type)?S.type:S.main,true));
+$('updS').addEventListener('click',e=>{const t=e.target.closest('tr[data-p]')?.dataset.p;if(!t)return;choose(t);$('updS').querySelector(`[data-p=${t}] button`).focus()});
+document.querySelector('.tabs').hidden=document.querySelectorAll('.tabs button').length<2;
+$('tabT').addEventListener('click',()=>show('T'));
 fresh();draw();table();show('T');
 const hot=window.claude?.hot;
 /*CSV4>*/hot?.snapshot?.(()=>({S,U,tab}));hot?.ready?.(d=>{const s=d?.S??d;if(s?.type in D.types&&d.tab&&!Array.isArray(s.fb[0])){S={...S,...s};draw()}if(d?.U){U={...U,...d.U};table()}if(d?.tab)show(d.tab)});
